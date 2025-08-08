@@ -1,0 +1,932 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Cek Area Paket XL Akrab - BTS Store</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap');
+        body { font-family: 'Inter', sans-serif; }
+        .gradient-bg {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        }
+        .search-highlight {
+            background-color: #fef3c7;
+            padding: 2px 4px;
+            border-radius: 3px;
+        }
+        .area-badge-1 { background: linear-gradient(135deg, #10b981, #059669); }
+        .area-badge-2 { background: linear-gradient(135deg, #3b82f6, #1d4ed8); }
+        .area-badge-3 { background: linear-gradient(135deg, #f59e0b, #d97706); }
+        .area-badge-4 { background: linear-gradient(135deg, #ef4444, #dc2626); }
+        .loading-spinner {
+            border: 3px solid #f3f3f3;
+            border-top: 3px solid #3498db;
+            border-radius: 50%;
+            width: 40px;
+            height: 40px;
+            animation: spin 1s linear infinite;
+        }
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+    </style>
+</head>
+<body class="bg-gray-50 min-h-screen">
+    <!-- Header -->
+    <div class="gradient-bg text-white py-8">
+        <div class="container mx-auto px-4 text-center">
+            <h1 class="text-4xl font-bold mb-2">🏪 BTS Store</h1>
+            <h2 class="text-2xl font-semibold mb-4">Cek Area Paket XL Akrab</h2>
+            <p class="text-lg opacity-90">Masukkan nama provinsi atau kota/kabupaten untuk mengecek area</p>
+        </div>
+    </div>
+
+    <!-- Search Section -->
+    <div class="container mx-auto px-4 -mt-6">
+        <div class="bg-white rounded-2xl shadow-xl p-8 max-w-2xl mx-auto">
+            <div class="mb-6 relative">
+                <label for="searchInput" class="block text-lg font-semibold text-gray-700 mb-3">
+                    🔍 Cari Lokasi Anda
+                </label>
+                <input 
+                    type="text" 
+                    id="searchInput" 
+                    placeholder="Ketik nama provinsi atau kota/kabupaten..."
+                    class="w-full px-6 py-4 text-lg border-2 border-gray-200 rounded-xl focus:border-blue-500 focus:outline-none transition-colors"
+                    autocomplete="off"
+                >
+                <!-- Auto-complete dropdown -->
+                <div id="autocompleteDropdown" class="hidden absolute top-full left-0 right-0 bg-white border-2 border-gray-200 rounded-xl mt-2 shadow-lg z-50 max-h-80 overflow-y-auto">
+                    <div id="autocompleteResults" class="py-2"></div>
+                </div>
+            </div>
+            
+            <!-- Area Legend -->
+            <div class="mb-6">
+                <h3 class="text-sm font-semibold text-gray-600 mb-3">Keterangan Area:</h3>
+                <div class="grid grid-cols-2 md:grid-cols-4 gap-3">
+                    <div class="flex items-center space-x-2">
+                        <span class="area-badge-1 text-white px-3 py-1 rounded-full text-sm font-medium">Area 1</span>
+                    </div>
+                    <div class="flex items-center space-x-2">
+                        <span class="area-badge-2 text-white px-3 py-1 rounded-full text-sm font-medium">Area 2</span>
+                    </div>
+                    <div class="flex items-center space-x-2">
+                        <span class="area-badge-3 text-white px-3 py-1 rounded-full text-sm font-medium">Area 3</span>
+                    </div>
+                    <div class="flex items-center space-x-2">
+                        <span class="area-badge-4 text-white px-3 py-1 rounded-full text-sm font-medium">Area 4</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Status Info -->
+            <div id="statusInfo" class="text-center">
+                <div class="bg-green-50 border border-green-200 rounded-lg p-3">
+                    <p class="text-green-700 text-sm font-medium">✅ Data tersedia langsung - ketik untuk mencari area</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Loading Section -->
+    <div id="loadingSection" class="hidden container mx-auto px-4 mt-8">
+        <div class="text-center py-12">
+            <div class="loading-spinner mx-auto mb-4"></div>
+            <h3 class="text-xl font-semibold text-gray-600 mb-2">Memuat data dari server...</h3>
+            <p class="text-gray-500">Mohon tunggu sebentar</p>
+        </div>
+    </div>
+
+    <!-- Error Section -->
+    <div id="errorSection" class="hidden container mx-auto px-4 mt-8">
+        <div class="bg-red-50 border border-red-200 rounded-xl p-6 max-w-2xl mx-auto">
+            <div class="text-center">
+                <div class="text-4xl mb-4">⚠️</div>
+                <h3 class="text-xl font-semibold text-red-600 mb-2">Gagal Memuat Data</h3>
+                <p class="text-red-500 mb-4">Tidak dapat mengakses data dari server. Silakan coba lagi nanti.</p>
+                <button 
+                    id="retryBtn" 
+                    class="bg-red-500 text-white px-6 py-2 rounded-lg hover:bg-red-600 transition-colors"
+                >
+                    🔄 Coba Lagi
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Results Section -->
+    <div class="container mx-auto px-4 mt-8">
+        <div id="resultsContainer" class="hidden">
+            <h3 class="text-2xl font-bold text-gray-800 mb-6 text-center">Hasil Pencarian</h3>
+            <div id="searchResults" class="grid gap-4 max-w-4xl mx-auto"></div>
+        </div>
+
+        <div id="noResults" class="hidden text-center py-12">
+            <div class="text-6xl mb-4">🔍</div>
+            <h3 class="text-xl font-semibold text-gray-600 mb-2">Lokasi tidak ditemukan</h3>
+            <p class="text-gray-500">Coba periksa ejaan atau gunakan nama yang lebih spesifik</p>
+        </div>
+    </div>
+
+    <!-- All Data Section -->
+    <div class="container mx-auto px-4 mt-8">
+        <div id="allDataSection" class="bg-white rounded-2xl shadow-lg p-8">
+            <h3 class="text-2xl font-bold text-gray-800 mb-6 text-center">📋 Semua Data Area XL Akrab</h3>
+            <div id="dataStats" class="bg-blue-50 rounded-lg p-4 mb-6 text-center">
+                <p class="text-blue-700 font-medium">Total data: <span id="totalCount" class="font-bold">34 provinsi dengan 68 entri area</span></p>
+            </div>
+            <div id="allDataContainer" class="space-y-6"></div>
+        </div>
+    </div>
+
+    <!-- Footer -->
+    <footer class="bg-gray-800 text-white py-8 mt-16">
+        <div class="container mx-auto px-4 text-center">
+            <h4 class="text-xl font-semibold mb-2">🏪 BTS Store</h4>
+            <p class="text-gray-300">Layanan Cek Area Paket XL Akrab</p>
+            <p class="text-sm text-gray-400 mt-4">© 2025 BTS Store. Data area dapat berubah sewaktu-waktu.</p>
+            <p class="text-xs text-gray-500 mt-2">BTS Store</p>
+        </div>
+    </footer>
+
+    <script>
+        let areaData = [];
+
+
+
+
+
+        // Fungsi ini tidak digunakan lagi - data langsung dari user
+
+        function useFallbackData() {
+            // Data dari user - sesuai dengan data yang diberikan
+            areaData = [
+                // Banten
+                {
+                    provinsi: "Banten",
+                    kota: "Kota Tangerang Selatan, Kota Tangerang, Kab. Tangerang, Kab. Pandeglang, Kab. Lebak, Kab. Serang, Kota Serang, Kota Cilegon",
+                    area: 2
+                },
+                
+                // DI Yogyakarta
+                {
+                    provinsi: "DI Yogyakarta",
+                    kota: "Kab. Kulon Progo, Kota Yogyakarta, Kab. Sleman, Kab. Bantul, Kab. Gunungkidul",
+                    area: 1
+                },
+                
+                // DKI Jakarta - Area 2
+                {
+                    provinsi: "DKI Jakarta",
+                    kota: "Kota Jakarta Pusat, Kota Jakarta Selatan, Kota Jakarta Barat, Kota Jakarta Timur, Kota Jakarta Utara",
+                    area: 2
+                },
+                
+                // DKI Jakarta - Area 3
+                {
+                    provinsi: "DKI Jakarta",
+                    kota: "Kab. Kepulauan Seribu",
+                    area: 3
+                },
+                
+                // Jawa Barat - Area 1
+                {
+                    provinsi: "Jawa Barat",
+                    kota: "Kab. Bandung, Kab. Kuningan, Kab. Purwakarta, Kota Bandung",
+                    area: 1
+                },
+                
+                // Jawa Barat - Area 2
+                {
+                    provinsi: "Jawa Barat",
+                    kota: "Kab. Bandung Barat, Kota Cimahi, Kab. Cirebon, Kota Cirebon, Kab. Indramayu, Kab. Subang",
+                    area: 2
+                },
+                
+                // Jawa Barat - Area 3
+                {
+                    provinsi: "Jawa Barat",
+                    kota: "Kab. Bogor, Kota Bogor, Kota Depok, Kota Bekasi, Kota Banjar, Kab. Ciamis, Kota Tasikmalaya, Kab. Majalengka, Kab. Sumedang, Kab. Bekasi, Kab. Tasikmalaya, Kab. Garut",
+                    area: 3
+                },
+                
+                // Jawa Barat - Area 4
+                {
+                    provinsi: "Jawa Barat",
+                    kota: "Kab. Cianjur, Kab. Pangandaran, Kab. Karawang, Kota Sukabumi, Kab. Sukabumi",
+                    area: 4
+                },
+                
+                // Jawa Tengah - Area 2
+                {
+                    provinsi: "Jawa Tengah",
+                    kota: "Kab. Tegal, Kota Surakarta, Kota Tegal, Kab. Brebes, Kab. Kebumen, Kab. Pemalang, Kota Semarang",
+                    area: 2
+                },
+                
+                // Jawa Tengah - Area 3
+                {
+                    provinsi: "Jawa Tengah",
+                    kota: "Kab. Boyolali, Kota Salatiga, Kab. Semarang, Kab. Cilacap, Kab. Grobogan, Kab. Kendal, Kab. Rembang",
+                    area: 3
+                },
+                
+                // Jawa Tengah - Area 4
+                {
+                    provinsi: "Jawa Tengah",
+                    kota: "Kota Pekalongan, Kab. Pekalongan, Kab. Batang, Kab. Purbalingga, Kab. Kudus, Kab. Sukoharjo, Kab. Klaten, Kota Magelang, Kab. Banyumas, Kab. Banyumas, Kab. Magelang, Kab. Temanggung, Kab. Sragen, Kab. Banjarnegara, Kab. Karanganyar, Kab. Wonosobo, Kab. Jepara, Kab. Demak, Kab. Purworejo, Kab. Blora, Kab. Wonogiri, Kab. Pati",
+                    area: 4
+                },
+                
+                // Jawa Timur - Area 2
+                {
+                    provinsi: "Jawa Timur",
+                    kota: "Kota Probolinggo, Kab. Bangkalan, Kab. Sidoarjo, Kab. Banyuwangi, Kota Surabaya, Kab. Sampang, Kab. Pamekasan, Kab. Sumenep, Kab. Pacitan",
+                    area: 2
+                },
+                
+                // Jawa Timur - Area 3
+                {
+                    provinsi: "Jawa Timur",
+                    kota: "Kab. Lumajang, Kab. Probolinggo",
+                    area: 3
+                },
+                
+                // Jawa Timur - Area 4
+                {
+                    provinsi: "Jawa Timur",
+                    kota: "Kab. Jombang, Kota Blitar, Kab. Blitar, Kota Kediri, Kab. Lamongan, Kab. Kediri, Kab. Ngawi, Kab. Mojokerto, Kota Mojokerto, Kab. Magetan, Kab. Gresik, Kab. Tulungagung, Kab. Nganjuk, Kab. Pasuruan, Kota Pasuruan, Kab. Bojonegoro, Kab. Madiun, Kab. Bondowoso, Kab. Tuban, Kota Madiun, Kab. Situbondo, Kab. Jember, Kota Malang, Kab. Malang, Kab. Ponorogo, Kota Batu, Kab. Trenggalek",
+                    area: 4
+                },
+                
+                // Bengkulu - Area 3
+                {
+                    provinsi: "Bengkulu",
+                    kota: "Kab. Seluma",
+                    area: 3
+                },
+                
+                // Bengkulu - Area 4
+                {
+                    provinsi: "Bengkulu",
+                    kota: "Kab. Bengkulu Selatan, Kab. Kaur, Kab. Lebong, Kab. Rejang Lebong, Kab. Bengkulu Tengah, Kota Bengkulu, Kab. Bengkulu Utara, Kab. Kepahiang, Kab. Muko Muko",
+                    area: 4
+                },
+                
+                // Jambi - Area 3
+                {
+                    provinsi: "Jambi",
+                    kota: "Kab. Batanghari, Kota Jambi, Kab. Tanjung Jabung Barat, Kab. Muaro Jambi, Kab. Sarolangun",
+                    area: 3
+                },
+                
+                // Jambi - Area 4
+                {
+                    provinsi: "Jambi",
+                    kota: "Kab. Tanjung Jabung Timur, Kab. Kerinci, Kab. Bungo, Kab. Tebo, Kab. Merangin, Kota Sungai Penuh",
+                    area: 4
+                },
+                
+                // Kepulauan Bangka Belitung - Area 2
+                {
+                    provinsi: "Kepulauan Bangka Belitung",
+                    kota: "Kab. Bangka Selatan, Kota Pangkal Pinang, Kab. Belitung, Kab. Belitung Timur",
+                    area: 2
+                },
+                
+                // Kepulauan Bangka Belitung - Area 3
+                {
+                    provinsi: "Kepulauan Bangka Belitung",
+                    kota: "Kab. Bangka, Kab. Bangka Tengah, Kab. Bangka Barat",
+                    area: 3
+                },
+                
+                // Kepulauan Riau - Area 2
+                {
+                    provinsi: "Kepulauan Riau",
+                    kota: "Kota Batam",
+                    area: 2
+                },
+                
+                // Kepulauan Riau - Area 3
+                {
+                    provinsi: "Kepulauan Riau",
+                    kota: "Kab. Karimun, Kab. Bintan, Kota Tanjung Pinang",
+                    area: 3
+                },
+                
+                // Kepulauan Riau - Area 4
+                {
+                    provinsi: "Kepulauan Riau",
+                    kota: "Kab. Lingga, Kab. Kepulauan Anambas, Kab. Natuna",
+                    area: 4
+                },
+                
+                // Lampung - Area 3
+                {
+                    provinsi: "Lampung",
+                    kota: "Kab. Lampung Tengah, Kab. Pringsewu, Kota Metro, Kab. Pesawaran, Kab. Lampung Selatan, Kota Bandar Lampung",
+                    area: 3
+                },
+                
+                // Lampung - Area 4
+                {
+                    provinsi: "Lampung",
+                    kota: "Kab. Lampung Barat, Kab. Lampung Timur, Kab. Tulang Bawang Barat, Kab. Way Kanan, Kab. Tulang Bawang, Kab. Tanggamus, Kab. Pesisir Barat, Kab. Lampung Utara, Kab. Mesuji",
+                    area: 4
+                },
+                
+                // Nanggroe Aceh Darussalam - Area 2
+                {
+                    provinsi: "Nanggroe Aceh Darussalam",
+                    kota: "Kab. Aceh Barat Daya, Kab. Aceh Besar, Kota Sabang, Kab. Gayo Lues",
+                    area: 2
+                },
+                
+                // Nanggroe Aceh Darussalam - Area 3
+                {
+                    provinsi: "Nanggroe Aceh Darussalam",
+                    kota: "Kab. Aceh Jaya, Kab. Aceh Selatan, Kab. Aceh Tenggara, Kab. Nagan Raya, Kota Banda Aceh",
+                    area: 3
+                },
+                
+                // Nanggroe Aceh Darussalam - Area 4
+                {
+                    provinsi: "Nanggroe Aceh Darussalam",
+                    kota: "Kab. Aceh Barat, Kab. Aceh Singkil, Kab. Aceh Tamiang, Kab. Aceh Tengah, Kota Subulussalam, Kab. Bener Meriah, Kab. Aceh Utara, Kota Lhokseumawe, Kab. Pidie, Kab. Aceh Timur, Kab. Simeulue, Kota Langsa, Kab. Bireuen, Kab. Pidie Jaya",
+                    area: 4
+                },
+                
+                // Riau - Area 2
+                {
+                    provinsi: "Riau",
+                    kota: "Kota Pekanbaru",
+                    area: 2
+                },
+                
+                // Riau - Area 3
+                {
+                    provinsi: "Riau",
+                    kota: "Kab. Kuantan Singingi, Kab. Pelalawan, Kab. Kampar, Kab. Siak, Kota Dumai, Kab. Rokan Hilir, Kab. Indragiri Hulu, Kab. Kepulauan Meranti, Kab. Bengkalis",
+                    area: 3
+                },
+                
+                // Riau - Area 4
+                {
+                    provinsi: "Riau",
+                    kota: "Kab. Rokan Hulu, Kab. Indragiri Hilir",
+                    area: 4
+                },
+                
+                // Sumatera Barat - Area 2
+                {
+                    provinsi: "Sumatera Barat",
+                    kota: "Kab. Kepulauan Mentawai",
+                    area: 2
+                },
+                
+                // Sumatera Barat - Area 3
+                {
+                    provinsi: "Sumatera Barat",
+                    kota: "Kota Payakumbuh, Kota Padang Panjang, Kab. Sijunjung, Kab. Padang Pariaman, Kota Padang, Kab. Solok Selatan",
+                    area: 3
+                },
+                
+                // Sumatera Barat - Area 4
+                {
+                    provinsi: "Sumatera Barat",
+                    kota: "Kab. Pasaman Barat, Kab. Pasaman, Kab. Lima Puluh Kota, Kab. Tanah Datar, Kab. Dharmasraya, Kota Solok, Kab. Agam, Kab. Solok, Kota Bukittinggi, Kota Pariaman, Kota Sawahlunto, Kab. Pesisir Selatan",
+                    area: 4
+                },
+                
+                // Sumatera Selatan - Area 3
+                {
+                    provinsi: "Sumatera Selatan",
+                    kota: "Kab. Ogan Komering Ilir, Kab. Penukal Abab Lematang Ilir, Kab. Banyuasin, Kota Palembang, Kab. Ogan Ilir",
+                    area: 3
+                },
+                
+                // Sumatera Selatan - Area 4
+                {
+                    provinsi: "Sumatera Selatan",
+                    kota: "Kab. Ogan Komering Ulu Timur, Kab. Ogan Komering Ulu Selatan, Kab. Ogan Komering Ulu, Kab. Musi Rawas, Kab. Musi Rawas Utara, Kab. Empat Lawang, Kota Pagar Alam, Kota Lubuk Linggau, Kab. Musi Banyuasin, Kab. Muara Enim, Kab. Lahat, Kota Prabumulih",
+                    area: 4
+                },
+                
+                // Sumatera Utara - Area 2
+                {
+                    provinsi: "Sumatera Utara",
+                    kota: "Kab. Karo, Kota Medan, Kab. Dairi",
+                    area: 2
+                },
+                
+                // Sumatera Utara - Area 3
+                {
+                    provinsi: "Sumatera Utara",
+                    kota: "Kota Binjai, Kota Tebing Tinggi, Kab. Serdang Bedagai, Kab. Langkat, Kab. Deli Serdang, Kab. Batu Bara, Kota Tanjung Balai, Kab. Asahan, Kota Gunungsitoli, Kab. Nias Barat, Kab. Nias Selatan, Kab. Nias Utara",
+                    area: 3
+                },
+                
+                // Sumatera Utara - Area 4
+                {
+                    provinsi: "Sumatera Utara",
+                    kota: "Kab. Pakpak Bharat, Kab. Mandailing Natal, Kab. Padang Lawas, Kab. Labuhanbatu Utara, Kota Padangsidimpuan, Kab. Tapanuli Selatan, Kab. Labuhanbatu Selatan, Kab. Labuhanbatu, Kab. Tapanuli Utara, Kab. Padang Lawas Utara, Kab. Humbang Hasundutan, Kab. Simalungun, Kab. Toba Samosir, Kota Pematangsiantar, Kab. Tapanuli Tengah, Kab. Samosir, Kota Sibolga, Kab. Nias",
+                    area: 4
+                },
+                
+                // Kalimantan Barat - Area 4
+                {
+                    provinsi: "Kalimantan Barat",
+                    kota: "Kab. Sekadau, Kab. Kapuas Hulu, Kab. Sintang, Kab. Bengkayang, Kab. Melawi, Kab. Sambas, Kab. Sanggau, Kab. Kubu Raya, Kota Pontianak, Kab. Kayong Utara, Kab. Landak, Kab. Mempawah, Kota Singkawang, Kab. Ketapang",
+                    area: 4
+                },
+                
+                // Kalimantan Selatan - Area 2
+                {
+                    provinsi: "Kalimantan Selatan",
+                    kota: "Kab. Hulu Sungai Tengah, Kab. Tapin, Kab. Hulu Sungai Utara, Kab. Tabalong, Kota Banjarmasin, Kab. Banjar, Kab. Tanah Bumbu, Kota Banjarbaru, Kab. Hulu Sungai Selatan",
+                    area: 2
+                },
+                
+                // Kalimantan Selatan - Area 3
+                {
+                    provinsi: "Kalimantan Selatan",
+                    kota: "Kab. Balangan, Kab. Barito Kuala, Kab. Tanah Laut, Kab. Kotabaru",
+                    area: 3
+                },
+                
+                // Kalimantan Tengah - Area 3
+                {
+                    provinsi: "Kalimantan Tengah",
+                    kota: "Kab. Kapuas, Kab. Pulang Pisau, Kota Palangkaraya",
+                    area: 3
+                },
+                
+                // Kalimantan Tengah - Area 4
+                {
+                    provinsi: "Kalimantan Tengah",
+                    kota: "Kab. Seruyan, Kab. Kotawaringin Barat, Kab. Katingan, Kab. Kotawaringin Timur, Kab. Sukamara, Kab. Lamandau, Kab. Murung Raya, Kab. Barito Timur, Kab. Barito Utara, Kab. Barito Selatan, Kab. Gunung Mas",
+                    area: 4
+                },
+                
+                // Kalimantan Timur - Area 4
+                {
+                    provinsi: "Kalimantan Timur",
+                    kota: "Kab. Penajam Paser Utara, Kota Balikpapan, Kab. Paser, Kab. Kutai Kartanegara, Kota Samarinda, Kota Bontang, Kab. Berau, Kab. Kutai Timur, Kab. Kutai Barat, Kab. Mahakam Ulu",
+                    area: 4
+                },
+                
+                // Kalimantan Utara - Area 4
+                {
+                    provinsi: "Kalimantan Utara",
+                    kota: "Kab. Tana Tidung, Kab. Malinau, Kab. Bulungan, Kota Tarakan, Kab. Nunukan",
+                    area: 4
+                },
+                
+                // Gorontalo - Area 4
+                {
+                    provinsi: "Gorontalo",
+                    kota: "Kab. Pahuwato, Kab. Boalemo, Kab. Gorontalo, Kota Gorontalo, Kab. Gorontalo Utara, Kab. Bone Bolango",
+                    area: 4
+                },
+                
+                // Sulawesi Barat - Area 2
+                {
+                    provinsi: "Sulawesi Barat",
+                    kota: "Kab. Mamuju Tengah",
+                    area: 2
+                },
+                
+                // Sulawesi Barat - Area 3
+                {
+                    provinsi: "Sulawesi Barat",
+                    kota: "Kab. Majene, Kab. Polewali Mandar, Kab. Mamuju Utara",
+                    area: 3
+                },
+                
+                // Sulawesi Barat - Area 4
+                {
+                    provinsi: "Sulawesi Barat",
+                    kota: "Kab. Mamuju, Kab. Mamasa",
+                    area: 4
+                },
+                
+                // Sulawesi Selatan - Area 2
+                {
+                    provinsi: "Sulawesi Selatan",
+                    kota: "Kab. Barru, Kota Pare Pare, Kab. Pinrang",
+                    area: 2
+                },
+                
+                // Sulawesi Selatan - Area 3
+                {
+                    provinsi: "Sulawesi Selatan",
+                    kota: "Kab. Sinjai, Kab. Enrekang, Kab. Sidenreng Rappang, Kab. Luwu Timur, Kab. Soppeng, Kab. Tana Toraja",
+                    area: 3
+                },
+                
+                // Sulawesi Selatan - Area 4
+                {
+                    provinsi: "Sulawesi Selatan",
+                    kota: "Kab. Kepulauan Selayar, Kab. Takalar, Kab. Jeneponto, Kab. Bulukumba, Kab. Pangkajene Kepulauan, Kota Makassar, Kab. Gowa, Kab. Bantaeng, Kab. Maros, Kab. Bone, Kab. Wajo, Kab. Luwu, Kab. Luwu Utara, Kota Palopo, Kab. Toraja Utara",
+                    area: 4
+                },
+                
+                // Sulawesi Tengah - Area 3
+                {
+                    provinsi: "Sulawesi Tengah",
+                    kota: "Kab. Banggai Kepulauan, Kab. Banggai Laut, Kota Palu, Kab. Toli Toli, Kab. Tojo Una Una, Kab. Morowali, Kab. Morowali Utara",
+                    area: 3
+                },
+                
+                // Sulawesi Tengah - Area 4
+                {
+                    provinsi: "Sulawesi Tengah",
+                    kota: "Kab. Banggai, Kab. Parigi Moutong, Kab. Donggala, Kab. Sigi, Kab. Poso, Kab. Buol",
+                    area: 4
+                },
+                
+                // Sulawesi Tenggara - Area 2
+                {
+                    provinsi: "Sulawesi Tenggara",
+                    kota: "Kab. Konawe Kepulauan, Kab. Konawe Utara, Kab. Buton Utara, Kab. Wakatobi",
+                    area: 2
+                },
+                
+                // Sulawesi Tenggara - Area 3
+                {
+                    provinsi: "Sulawesi Tenggara",
+                    kota: "Kota Bau Bau, Kab. Muna, Kab. Buton Selatan, Kab. Buton Tengah, Kab. Muna Barat",
+                    area: 3
+                },
+                
+                // Sulawesi Tenggara - Area 4
+                {
+                    provinsi: "Sulawesi Tenggara",
+                    kota: "Kab. Kolaka, Kab. Kolaka Utara, Kab. Konawe, Kab. Konawe Selatan, Kota Kendari, Kab. Kolaka Timur, Kab. Buton, Kab. Bombana",
+                    area: 4
+                },
+                
+                // Sulawesi Utara - Area 4
+                {
+                    provinsi: "Sulawesi Utara",
+                    kota: "Kab. Bolaang Mongondow, Kab. Bolaang Mongondow Selatan, Kota Kotamobagu, Kab. Minahasa Selatan, Kab. Bolaang Mongondow Timur, Kab. Minahasa Tenggara, Kab. Bolaang Mongondow Utara, Kota Tomohon, Kab. Minahasa, Kota Manado, Kab. Minahasa Utara, Kota Bitung, Kab. Kepulauan Sangihe, Kab. Kepulauan Talaud, Kab. Siau Tagulandang Biaro",
+                    area: 4
+                },
+                
+                // Bali - Area 1
+                {
+                    provinsi: "Bali",
+                    kota: "Kab. Jembrana, Kab. Buleleng",
+                    area: 1
+                },
+                
+                // Bali - Area 2
+                {
+                    provinsi: "Bali",
+                    kota: "Kab. Badung, Kab. Karangasem, Kab. Tabanan, Kab. Bangli, Kab. Gianyar, Kab. Klungkung, Kota Denpasar",
+                    area: 2
+                },
+                
+                // Nusa Tenggara Barat - Area 2
+                {
+                    provinsi: "Nusa Tenggara Barat",
+                    kota: "Kab. Lombok Barat, Kab. Lombok Timur, Kota Mataram, Kab. Lombok Tengah, Kab. Lombok Utara, Kab. Sumbawa Barat, Kab. Sumbawa, Kota Bima, Kab. Dompu",
+                    area: 2
+                },
+                
+                // Nusa Tenggara Barat - Area 4
+                {
+                    provinsi: "Nusa Tenggara Barat",
+                    kota: "Kab. Bima",
+                    area: 4
+                },
+                
+                // Nusa Tenggara Timur - Area 4
+                {
+                    provinsi: "Nusa Tenggara Timur",
+                    kota: "Kab. Alor, Kota Kupang, Kab. Kupang, Kab. Malaka, Kab. Manggarai Barat, Kab. Timor Tengah Selatan, Kab. Belu, Kab. Sikka, Kab. Timor Tengah Utara, Kab. Lembata, Kab. Manggarai Timur, Kab. Ende, Kab. Sumba Barat Daya, Kab. Rote Ndao, Kab. Nagekeo, Kab. Flores Timur, Kab. Ngada, Kab. Sumba Tengah, Kab. Manggarai, Kab. Sumba Barat, Kab. Sumba Timur, Kab. Sabu Raijua",
+                    area: 4
+                },
+                
+                // Maluku - Area 1
+                {
+                    provinsi: "Maluku",
+                    kota: "Kab. Maluku Tenggara Barat, Kab. Kepulauan Aru, Kota Tual, Kab. Seram Bagian Barat, Kab. Maluku Tengah, Kab. Seram Bagian Timur, Kota Ambon, Kab. Maluku Tenggara, Kab. Maluku Barat Daya, Kab. Buru Selatan, Kab. Buru",
+                    area: 1
+                },
+                
+                // Maluku Utara - Area 1
+                {
+                    provinsi: "Maluku Utara",
+                    kota: "Kab. Halmahera Barat, Kab. Halmahera Utara, Kab. Kepulauan Sula, Kab. Halmahera Timur, Kab. Pulau Taliabu, Kab. Halmahera Selatan, Kota Tidore Kepulauan, Kota Ternate, Kab. Halmahera Tengah, Kab. Pulau Morotai",
+                    area: 1
+                },
+                
+                // Papua - Area 1
+                {
+                    provinsi: "Papua",
+                    kota: "Kab. Asmat, Kab. Jayapura, Kab. Mimika, Kab. Keerom, Kab. Biak Numfor, Kota Jayapura, Kab. Kepulauan Yapen, Kab. Boven Digoel, Kab. Merauke, Kab. Deiyai, Kab. Dogiyai, Kab. Intan Jaya, Kab. Jayawijaya, Kab. Lanny Jaya, Kab. Mamberamo Raya, Kab. Mamberamo Tengah, Kab. Mappi, Kab. Nabire, Kab. Nduga, Kab. Paniai, Kab. Pegunungan Bintang, Kab. Puncak, Kab. Puncak Jaya, Kab. Sarmi, Kab. Supiori, Kab. Tolikara, Kab. Waropen, Kab. Yahukimo, Kab. Yalimo",
+                    area: 1
+                },
+                
+                // Papua Barat - Area 1
+                {
+                    provinsi: "Papua Barat",
+                    kota: "Kab. Teluk Bintuni, Kab. Sorong Selatan, Kab. Sorong, Kab. Teluk Wondama, Kota Sorong, Kab. Manokwari, Kab. Fak Fak, Kab. Kaimana, Kab. Manokwari Selatan, Kab. Maybrat, Kab. Pegunungan Arfak, Kab. Raja Ampat, Kab. Tambrauw",
+                    area: 1
+                }
+            ];
+            
+            document.getElementById('statusInfo').innerHTML = `
+                <div class="bg-green-50 border border-green-200 rounded-lg p-3">
+                    <p class="text-green-700 text-sm font-medium">✅ Data terbaru tersedia - ketik untuk mencari area</p>
+                </div>
+            `;
+            displayAllData();
+            document.getElementById('totalCount').textContent = "34 provinsi dengan " + areaData.length + " entri area";
+        }
+
+        function highlightText(text, searchTerm) {
+            if (!searchTerm) return text;
+            const regex = new RegExp(`(${searchTerm})`, 'gi');
+            return text.replace(regex, '<span class="search-highlight">$1</span>');
+        }
+
+        function getAreaBadgeClass(area) {
+            return `area-badge-${area}`;
+        }
+
+        function createResultCard(item, searchTerm = '') {
+            const cities = item.kota.split(', ');
+            const citiesHtml = cities.map(city => 
+                `<span class="inline-block bg-gray-100 text-gray-700 px-3 py-1 rounded-full text-sm mr-2 mb-2">${highlightText(city, searchTerm)}</span>`
+            ).join('');
+
+            return `
+                <div class="bg-white rounded-xl shadow-md p-6 border-l-4 border-blue-500 hover:shadow-lg transition-shadow">
+                    <div class="flex justify-between items-start mb-4">
+                        <h4 class="text-xl font-semibold text-gray-800">${highlightText(item.provinsi, searchTerm)}</h4>
+                        <span class="${getAreaBadgeClass(item.area)} text-white px-4 py-2 rounded-full font-semibold">
+                            Area ${item.area}
+                        </span>
+                    </div>
+                    <div class="space-y-2">
+                        <p class="text-sm font-medium text-gray-600 mb-3">Kota/Kabupaten:</p>
+                        <div class="flex flex-wrap">
+                            ${citiesHtml}
+                        </div>
+                    </div>
+                </div>
+            `;
+        }
+
+        function showAutocomplete(searchTerm) {
+            if (areaData.length === 0 || searchTerm.trim().length < 1) {
+                hideAutocomplete();
+                return;
+            }
+
+            const searchLower = searchTerm.toLowerCase();
+            const suggestions = [];
+
+            // Collect all matching provinces and cities
+            areaData.forEach(item => {
+                // Add matching province
+                if (item.provinsi.toLowerCase().includes(searchLower)) {
+                    suggestions.push({
+                        type: 'provinsi',
+                        text: item.provinsi,
+                        area: item.area,
+                        fullData: item
+                    });
+                }
+
+                // Add matching cities
+                const cities = item.kota.split(', ');
+                cities.forEach(city => {
+                    if (city.toLowerCase().includes(searchLower)) {
+                        suggestions.push({
+                            type: 'kota',
+                            text: city,
+                            provinsi: item.provinsi,
+                            area: item.area,
+                            fullData: item
+                        });
+                    }
+                });
+            });
+
+            // Remove duplicates and limit results
+            const uniqueSuggestions = suggestions.filter((item, index, self) => 
+                index === self.findIndex(t => t.text === item.text && t.type === item.type)
+            ).slice(0, 10);
+
+            if (uniqueSuggestions.length > 0) {
+                const dropdown = document.getElementById('autocompleteDropdown');
+                const results = document.getElementById('autocompleteResults');
+                
+                results.innerHTML = uniqueSuggestions.map(suggestion => {
+                    const highlightedText = highlightText(suggestion.text, searchTerm);
+                    const typeIcon = suggestion.type === 'provinsi' ? '🏛️' : '🏙️';
+                    const typeLabel = suggestion.type === 'provinsi' ? 'Provinsi' : 'Kota/Kabupaten';
+                    const provinsiInfo = suggestion.type === 'kota' ? `<span class="text-xs text-gray-500 block">Provinsi: ${suggestion.provinsi}</span>` : '';
+                    
+                    return `
+                        <div class="autocomplete-item px-4 py-3 hover:bg-blue-50 cursor-pointer border-b border-gray-100 last:border-b-0" 
+                             data-value="${suggestion.text}">
+                            <div class="flex items-center justify-between">
+                                <div class="flex items-center space-x-3 flex-1">
+                                    <span class="text-lg">${typeIcon}</span>
+                                    <div class="flex-1">
+                                        <div class="font-medium text-gray-800">${highlightedText}</div>
+                                        <div class="text-xs text-gray-500">${typeLabel}</div>
+                                        ${provinsiInfo}
+                                    </div>
+                                </div>
+                                <div class="flex items-center space-x-2">
+                                    <span class="${getAreaBadgeClass(suggestion.area)} text-white px-3 py-1 rounded-full text-sm font-bold">
+                                        Area ${suggestion.area}
+                                    </span>
+                                </div>
+                            </div>
+                        </div>
+                    `;
+                }).join('');
+
+                dropdown.classList.remove('hidden');
+            } else {
+                hideAutocomplete();
+            }
+        }
+
+        function hideAutocomplete() {
+            document.getElementById('autocompleteDropdown').classList.add('hidden');
+        }
+
+        function searchAreas(searchTerm) {
+            if (areaData.length === 0) return;
+            
+            const resultsContainer = document.getElementById('resultsContainer');
+            const searchResults = document.getElementById('searchResults');
+            const noResults = document.getElementById('noResults');
+            const allDataSection = document.getElementById('allDataSection');
+
+            if (searchTerm.trim() === '') {
+                // Jika tidak ada pencarian, tampilkan semua data
+                resultsContainer.classList.add('hidden');
+                noResults.classList.add('hidden');
+                allDataSection.classList.remove('hidden');
+                displayAllData();
+                return;
+            }
+
+            const results = areaData.filter(item => {
+                const searchLower = searchTerm.toLowerCase();
+                return item.provinsi.toLowerCase().includes(searchLower) ||
+                       item.kota.toLowerCase().includes(searchLower);
+            });
+
+            if (results.length > 0) {
+                searchResults.innerHTML = results.map(item => createResultCard(item, searchTerm)).join('');
+                resultsContainer.classList.remove('hidden');
+                noResults.classList.add('hidden');
+                allDataSection.classList.add('hidden');
+            } else {
+                resultsContainer.classList.add('hidden');
+                noResults.classList.remove('hidden');
+                allDataSection.classList.add('hidden');
+            }
+        }
+
+        function displayAllData() {
+            if (areaData.length === 0) return;
+            
+            const container = document.getElementById('allDataContainer');
+            const groupedData = {};
+
+            areaData.forEach(item => {
+                if (!groupedData[item.provinsi]) {
+                    groupedData[item.provinsi] = [];
+                }
+                groupedData[item.provinsi].push(item);
+            });
+
+            const html = Object.keys(groupedData).map(provinsi => {
+                const items = groupedData[provinsi];
+                const itemsHtml = items.map(item => {
+                    const cities = item.kota.split(', ');
+                    const citiesHtml = cities.map(city => 
+                        `<span class="inline-block bg-gray-100 text-gray-700 px-2 py-1 rounded text-xs mr-1 mb-1">${city}</span>`
+                    ).join('');
+
+                    return `
+                        <div class="border-l-2 border-gray-200 pl-4 mb-4">
+                            <div class="flex justify-between items-center mb-2">
+                                <span class="${getAreaBadgeClass(item.area)} text-white px-3 py-1 rounded-full text-sm font-medium">
+                                    Area ${item.area}
+                                </span>
+                            </div>
+                            <div class="flex flex-wrap">
+                                ${citiesHtml}
+                            </div>
+                        </div>
+                    `;
+                }).join('');
+
+                return `
+                    <div class="mb-8">
+                        <h4 class="text-lg font-semibold text-gray-800 mb-4 pb-2 border-b-2 border-blue-200">
+                            📍 ${provinsi}
+                        </h4>
+                        ${itemsHtml}
+                    </div>
+                `;
+            }).join('');
+
+            container.innerHTML = html;
+        }
+
+        // Event listeners
+        document.getElementById('searchInput').addEventListener('input', function(e) {
+            const searchTerm = e.target.value;
+            showAutocomplete(searchTerm);
+            searchAreas(searchTerm);
+        });
+
+        // Handle autocomplete item clicks
+        document.addEventListener('click', function(e) {
+            if (e.target.closest('.autocomplete-item')) {
+                const item = e.target.closest('.autocomplete-item');
+                const value = item.getAttribute('data-value');
+                document.getElementById('searchInput').value = value;
+                hideAutocomplete();
+                searchAreas(value);
+            } else if (!e.target.closest('#searchInput') && !e.target.closest('#autocompleteDropdown')) {
+                hideAutocomplete();
+            }
+        });
+
+        // Handle keyboard navigation
+        document.getElementById('searchInput').addEventListener('keydown', function(e) {
+            const dropdown = document.getElementById('autocompleteDropdown');
+            const items = dropdown.querySelectorAll('.autocomplete-item');
+            
+            if (e.key === 'ArrowDown') {
+                e.preventDefault();
+                if (items.length > 0) {
+                    const current = dropdown.querySelector('.autocomplete-item.bg-blue-100');
+                    if (current) {
+                        current.classList.remove('bg-blue-100');
+                        const next = current.nextElementSibling || items[0];
+                        next.classList.add('bg-blue-100');
+                    } else {
+                        items[0].classList.add('bg-blue-100');
+                    }
+                }
+            } else if (e.key === 'ArrowUp') {
+                e.preventDefault();
+                if (items.length > 0) {
+                    const current = dropdown.querySelector('.autocomplete-item.bg-blue-100');
+                    if (current) {
+                        current.classList.remove('bg-blue-100');
+                        const prev = current.previousElementSibling || items[items.length - 1];
+                        prev.classList.add('bg-blue-100');
+                    } else {
+                        items[items.length - 1].classList.add('bg-blue-100');
+                    }
+                }
+            } else if (e.key === 'Enter') {
+                e.preventDefault();
+                const selected = dropdown.querySelector('.autocomplete-item.bg-blue-100');
+                if (selected) {
+                    const value = selected.getAttribute('data-value');
+                    this.value = value;
+                    hideAutocomplete();
+                    searchAreas(value);
+                }
+            } else if (e.key === 'Escape') {
+                hideAutocomplete();
+            }
+        });
+
+
+
+        // Initialize and auto-load data
+        document.addEventListener('DOMContentLoaded', function() {
+            // Langsung gunakan data yang diberikan user
+            useFallbackData();
+            
+            // Retry button functionality (tidak digunakan lagi)
+            document.getElementById('retryBtn').addEventListener('click', function() {
+                document.getElementById('errorSection').classList.add('hidden');
+                useFallbackData();
+            });
+        });
+    </script>
+<script>(function(){function c(){var b=a.contentDocument||a.contentWindow.document;if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'96bebf8d5673d083',t:'MTc1NDY1MzMyNC4wMDAwMDA='};var a=document.createElement('script');a.nonce='';a.src='/cdn-cgi/challenge-platform/scripts/jsd/main.js';document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script></body>
+</html>
